@@ -1,0 +1,197 @@
+---
+title: "Final Project"
+author: "Camden Johnson"
+date: "2025-02-20"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(ggplot2)
+library(readxl)
+library(knitr)
+```
+
+# Introduction
+
+In this experiment, a Generalized Randomized Block Design (GRBD) was performed. The goal was to test if the wording of a statement effects participants level of agreement. The experiment contained one factor of interest, the wording of the specific statement provided, and one blocking variable, a way to group the participants. When creating statements for any context, whether in marketing, healthcare, or more, it is pivotal to get readers to react positively or negatively to what you present depending on desired outcome. This could lead to increased profits, more support, or even greater commitment from certain parties. For example, 911 callers in cases of cardiac arrest caller agreement to perform CPR was only 43% when asked if they wanted to perform CPR, but up to 94% when *told* they were going to perform CPR (Riou, Marine, et al. 2018). 
+$$\\[.01in]$$
+Data for this experiment was collected using a survey from google forms. Three different surveys were created, each asking the class standing of the participant, and then one of three questions assigned to them at random. In this case the class standing acts as our blocking variable, and the question as our factor of interest. The question presented to them was in reference to the schools WiFi, and if it impacted their work. Of the three questions, one used negative language: "Poor campus WiFi makes it difficult to work", one used positive language: "Better campus WiFi would make it significantly easier to work", and the last used neutral language: "The quality of the WiFi on campus impacts my work". It has been shown that positive language leads to more consistent and confident responses than that of negative (Smithson, Michael, et al. 2012). The schools WiFi has been a big concern for many students, especially in large lecture halls making it difficult to use their technology. This directly impacts their ability to learn and produce the necessary materials. Any attempt at getting the school to improve the WiFi would most certainly need student support, and the wording of the specific phrase used could have big impacts on how much support is garnered.
+$$\\[.01in]$$
+The goal then of this specific experiment was to determine if the type of wording used in a statement about the schools WiFi, whether positive, negative, or neutral, had an impact on readers level of agreement. This would have future impacts on any attempts to gather student support for getting the school to improve the WiFi gauchos rely on to learn and produce high quality work.  
+
+# Methods
+
+To collect the necessary data, three different surveys were created in google forms. Each of which asked participants their school year, and then one of the three questions. Then using R a random order was created to ensure no biases in questioning and surveys were given out among those who were known to be participants. Knowing mostly juniors, the randomizing was mainly for them, but among the three freshman, sophomores, and seniors that were asked a random selection was given to them as well. The blocks were the class standing of the participants (Freshman, Sophomore, Junior, Senior) and the factor of interest was the wording of the question (Negative, Neutral, Positive) that pertained to the schools WiFi.
+
+![](Screen Shot 2025-02-21 at 11.27.52 AM.png)
+![](Screen Shot 2025-02-21 at 11.27.59 AM.png)
+
+This type of experiment was a Generalized Randomized Block Design(GRBD) and thus an ANOVA test is standard. Data visualization was done to show each of the qualitative variables, being form and year, although form is the factor of interest for this experiment. The aov function was run in R to produce a p-value, along with Tukey tests to look at relationships between each of the forms. Standard model checking was done to look at the ANOVA assumptions of normally distributed data, data having no structure, and equal variance. Each of these assumptions was shown to be true, but a permutation test was done as further evidence.
+$$\\[.01in]$$
+
+The biggest technical issue that arose was how the surveys were properly distributed. The easiest possible way would be one link that randomized the question for whoever answered, but this proved to be difficult to do. Instead three different tests were created, so not only did the order of the questions need to be randomized, but the order in which they were sent as well. This likely introduced some level of bias, as this solution was not perfect and lead to difficulties such as participants not responding, or likely talking to eachother over the course of them answering since many are friends and roommates.
+
+# Results
+
+## Sample Size Calculation
+
+```{r}
+between.var <- seq(.1, 2, by=.1)
+
+n.var1 = NA
+for (i in 1:length(between.var)) {
+  n.var1[i] <- power.anova.test(groups = 3,
+                            between.var=between.var[i],
+                            within.var=.5,
+                            power=0.8, sig.level=0.05, n=NULL)$n
+}
+
+n.var2 = NA
+for (i in 1:length(between.var)) {
+  n.var2[i] <- power.anova.test(groups = 3,
+                            between.var=between.var[i],
+                            within.var=2.5,
+                            power=0.8, sig.level=0.05, n=NULL)$n
+}
+
+n.var3 = NA
+for (i in 1:length(between.var)) {
+  n.var3[i] <- power.anova.test(groups = 3,
+                            between.var=between.var[i],
+                            within.var=5,
+                            power=0.8, sig.level=0.05, n=NULL)$n
+}
+
+
+sample_sizes = data.frame(n = c(n.var1, n.var2, n.var3), 
+                          between.var = c(rep(between.var, 3)), 
+                          within.var = c(rep("0.5", length(n.var1)), rep("2.5", 
+                                    length(n.var2)), rep("5", length(n.var3))))
+
+
+sample_sizes$within.var = factor(sample_sizes$within.var, 
+                                 levels = c("0.5", "2.5", "5"))
+
+ggplot(data = sample_sizes, mapping = aes(x = between.var, y=n, 
+                                          group = within.var, 
+                                          color = within.var)) +
+  geom_point() + geom_line() + xlab("Effect Size") + ylab("Sample Size") + 
+  ggtitle("Sample Size Calculation")
+```
+Sample size calculations were done under the assumption that the means of the ratings for different wording choices varied by about 1. A similar study looking at binary endorsement of a phrase was done leading to a difference of 8% (Venneman SS, Narnor-Harris P, Perish M, et al. 2008) which was then extrapolated and determined to represent 1 point on 1-10 scale. A within variance was determined to range from 0-5, given that on any 1-10 scale an average selection of 5 could vary by at most 5. Three graphs were then created each looking at the different plausible ranges for effect size and within variance. Looking at the produced graphs, one could reasonably say the desired sample size would be around 20-25.
+
+## Data Visualization
+
+```{r, fig.show="hold", out.width="50%"}
+df = read_excel("pstat122 final.xlsx")
+df$year = as.factor(df$year)
+df$form = as.factor(df$form)
+
+theme_update(text = element_text(size = 20))
+
+ggplot(data=df, mapping = aes(y=rating, x=form)) +
+  geom_boxplot() + xlab("Form") + ylab("Rating") + ggtitle("Rating by Form")
+  
+ggplot(data=df, mapping = aes(y=rating, x=year)) +
+  geom_boxplot() + 
+  scale_x_discrete(limits=c("Freshman", "Sophomore", "Junior", "Senior")) +
+  xlab("Year") + ylab("Rating") + ggtitle("Rating by Year")
+```
+Looking at a boxplot of both Rating vs Form and Rating vs Year, we can get an early notion that the neutral form gave the lowest level of agreement, followed by negative then positive. We can also see that juniors feel the most strongly that the WiFi has an impact on their work. The lower rating from seniors could be due to how long they have used this internet, and that they are close to graduating so they feel less strongly.
+
+## Model Summaries
+
+```{r}
+model = aov(rating ~ form + year, df)
+model_summary = summary(model)[[1]]
+kable(model_summary, digits = 3, caption = "Model Summary")
+```
+
+For a GRBD design we would establish a null hypothesis for an ANOVA to be $$ H_0: \mu_1 = \mu_2 = \mu_3 = \dots = \mu_k $$ and the alternative hypothesis to be $$ H_a: \text{At least one } \mu_i \neq \mu_j \text{ for } i \neq j $$Analyzing the Model Summary table, we can see that a p-value of .12 would lead us to fail to reject the null hypothesis. Meaning that the different wording of the phrases did not produce a statistically significant difference in respondents level of agreement with the statement. Although it is worth pointing out that the value of .12 is somewhat low, and close to giving us a statistically significant difference in means.
+```{r}
+Tukey = TukeyHSD(model)
+tukey_df_form = as.data.frame(Tukey$form)
+tukey_df_year = as.data.frame(Tukey$year)
+kable(tukey_df_form, digits = 3, caption = "TukeyHSD for Form")
+```
+
+Looking further into the data, at the comparison between individual forms, we can see that again there is no statisically significant difference in any of the combinations, but some do have low p-values, and are closer to be considered as significant.
+
+## Model Checking
+
+### Normality
+```{r}
+hist(model$residuals, xlab="residuals", main="Rating Residuals")
+
+qqnorm(model$residuals)
+qqline(model$residuals)
+
+shapiro_result = shapiro.test(model$residuals)
+shapiro_df <- data.frame(
+  Statistic = shapiro_result$statistic,
+  P_Value = shapiro_result$p.value
+)
+
+kable(shapiro_df, digits = 4, caption = "Shapiro-Wilk Test")
+```
+Looking at the histogram of residuals, and the Shapiro-Wilk test we can confidently say that the data is drawn from a normal distribution. The QQplot is not completely clear but close enough that given the confidence from the other two tests we can ignore it.
+
+### Structure
+
+```{r}
+x <- 1:length(model$residuals)
+plot(model$residuals ~ x, ylab = "Residuals", xlab = "Time", main = "Structure Test")
+```
+Looking at the graph to test structure, it appears there is no discernable structure to the residuals. This tells us that there is no systemic trend within the data over time.
+
+### Equality of Variance
+
+```{r}
+plot(model$residuals ~ model$fitted.values, ylab = "Residuals", 
+     xlab = "Fitted Values", main = "Residuals vs Fitted Values")
+```
+Analyzing the graph, there is seemingly no pattern to be found, and thus the equality of variance assumption can hold.
+$$\\[.01in]$$
+After carefully considering all model assumptions, Normality, Structure, and Equal Variances, we can conclude that the assumptions hold, and thus we have a valid ANOVA p-value.
+
+## Permutation Test
+```{r}
+set.seed(122)
+observed_f <- summary(aov(rating ~ form + year, data = df))[[1]][1, 4]
+
+reps = 10000
+perm_f <- numeric(reps)  
+
+blocks <- unique(df$year)
+
+for (i in 1:reps) {
+  
+  df_perm <- df
+  for (curr_block in blocks) {
+    
+    ind <- which(df$year == curr_block)
+    
+    
+    df_perm$rating[ind] <- sample(df$rating[ind])
+  }
+  
+  perm_f[i] <- summary(aov(rating ~ form + year, data = df_perm))[[1]][1, 4]
+}
+
+p_value = sum(perm_f >= observed_f)/reps
+original_p <- summary(aov(rating ~ form + year, data = df))[[1]][["Pr(>F)"]][1]
+```
+To be completely sure, a permutation test was run, giving a p-value of `r p_value`, which is very similar to that of the orginal p-value being `r original_p`. This is further proof of the validity of the assumptions of the ANOVA test.
+
+# Discussion
+The results of this experiment tell us that the wording of a phrase does not provide statistically significant differences in the mean levels of agreement. This result could provide important information leading to the decision for companies to word their phrases or statements in proper ways to get maximum reader agreement. Unfortunately this experiment had some issues that likely had implications on the result of the experiment, which was close to having a flipped result. The first of which was a somewhat low sample size. The sample size did fall within the 20-25 range that was initially calculated, but that number came from extrapolating data with a different rating scale. It is likely to conclude that the sample size is off, and just from an eye test 20 is rather low. A higher sample size would give us more confidence in the results. This was also a question that UCSB are rather passionate about, not something taht would give a good spread between the rating scale of 0-10. There were lots of 10s, meaning that the participants could not possibly agree more, which is unlikely. Another example of something that likely adds bias would be that I asked my friends at UCSB, and did not get a wide range of beliefs. This was also problematic in the other years I asked, who also asked their friends. This data was also collected in a short time period, meaning that participants likely responded based on however the WiFi acted that day, which is known to fluctuate. Overall, while the results do tell us that the wording of this specific statement did not provide significant results, there are many improvements that could be made to give more confidence in the results.
+
+
+# References
+Venneman SS, Narnor-Harris P, Perish M, et al“Allow natural death” versus “do not resuscitate”: three words that can change a lifeJournal of Medical Ethics 2008;34:2-6.
+
+Riou, Marine, et al. "‘We’re going to do CPR’: a linguistic study of the words used to initiate dispatcher-assisted CPR and their association with caller agreement." Resuscitation 133 (2018): 95-100.
+
+Smithson, Michael, et al. "Never say “not”: Impact of negative wording in probability phrases on imprecise probability judgments." International journal of approximate reasoning 53.8 (2012): 1262-1270.
+
